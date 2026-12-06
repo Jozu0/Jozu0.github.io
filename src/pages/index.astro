@@ -1,17 +1,25 @@
 ---
-import '../styles/global.css';
+import Layout from "../layouts/Layout.astro";
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Layout title="Hey Polenka, this is our Garden !">
+  <main class="relative flex min-h-screen items-center justify-center overflow-hidden px-6">
+    <!-- Soft blurred shapes in the background, purely decorative. -->
+    <div aria-hidden="true" class="pointer-events-none absolute inset-0">
+      <div class="absolute top-50 -left-2 h-96 w-96 rounded-full bg-thistle/70 blur-xl"></div>
+      <div class="absolute -right-24 -bottom-24 h-96 w-96 rounded-full bg-cherry/30 blur-xl"></div>
+      <div class="absolute right-65 top-25 h-96 w-96 rounded-full bg-pastelpink/60 blur-xl"></div>
+    </div>
+
+    <section class="relative max-w-xl text-center">
+      <h1 class="font-display text-5xl leading-tight text-darkred sm:text-6xl">
+        Hey Polenka,
+        <br />
+        this is our garden.
+      </h1>
+      <p class="font-display mt-6 text-xl leading-relaxed text-darkred/80">
+        I don't know what we'll build here, but its our.
+      </p>
+    </section>
+  </main>
+</Layout>

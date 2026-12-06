@@ -1,1 +1,37 @@
 @import "tailwindcss";
+
+/* Self-hosted variable fonts (served with the site, no Google Fonts request). */
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/nunito";
+
+/*
+ * Design tokens. Each variable here becomes Tailwind classes:
+ * --color-cream gives bg-cream, text-cream, border-cream...
+ * --font-display gives font-display.
+ * Change a value here and the whole site follows.
+ */
+@theme {
+  --color-cream: #fbf7f0;
+  --color-sand: #f1e7d8;
+  --color-sage: #8fa98a;
+  --color-moss: #4f6b4a;
+  --color-blush: #413a39;
+  --color-ink: #3d3a36;
+  --color-pastelpink: #f8c8dc;
+  --color-thistle: #d8bfd8;
+  --color-darkred: #750014;
+  --color-cherry: #de3163;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-body: "Nunito Variable", system-ui, sans-serif;
+}
+
+/* Base styles applied to the whole document. */
+@layer base {
+  html {
+    @apply bg-cream font-body text-ink antialiased;
+  }
+
+  ::selection {
+    @apply bg-blush/60;
+  }
+}
