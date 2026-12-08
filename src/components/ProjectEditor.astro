@@ -1,0 +1,332 @@
+---
+// Popup to create or edit a project: name, card color, links, goals and
+// sub-goals. It opens on the "goals:edit" event and sends "goals:saved".
+---
+
+<dialog
+  data-editor
+  aria-labelledby="editor-title"
+  class="m-auto w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-3xl bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
+>
+  <form data-editor-form novalidate class="flex max-h-[85vh] flex-col">
+    <!-- The header takes the color chosen for the card, as a preview. -->
+    <header data-editor-header class="px-8 pt-7 pb-5 transition-colors">
+      <h2 id="editor-title" data-editor-title class="font-display text-2xl font-bold">New project</h2>
+    </header>
+
+    <div class="flex-1 space-y-7 overflow-y-auto px-8 py-6">
+      <label class="block">
+        <span class="text-sm font-bold text-ink/70">Name</span>
+        <input
+          data-editor-name
+          type="text"
+          maxlength="80"
+          placeholder="Lox interpreter in Rust"
+          class="mt-2 w-full rounded-xl border border-ink/15 px-4 py-2.5 outline-none transition focus:border-ink/40 aria-invalid:border-cherry"
+        />
+      </label>
+
+      <fieldset>
+        <legend class="text-sm font-bold text-ink/70">Color</legend>
+        <div data-editor-colors class="mt-3 grid grid-cols-9 gap-2"></div>
+      </fieldset>
+
+      <section>
+        <h3 class="text-sm font-bold text-ink/70">Links</h3>
+        <ul data-editor-links class="mt-2 space-y-2"></ul>
+        <button data-add-link type="button" class="mt-2 text-sm text-ink/60 transition hover:text-ink">+ Add link</button>
+      </section>
+
+      <section>
+        <h3 class="text-sm font-bold text-ink/70">Goals</h3>
+        <p class="mt-1 text-xs text-ink/50">Press Enter to add the next one.</p>
+        <ul data-editor-goals class="mt-2 space-y-2"></ul>
+        <button data-add-goal type="button" class="mt-2 text-sm text-ink/60 transition hover:text-ink">+ Add goal</button>
+      </section>
+    </div>
+
+    <footer class="flex justify-end gap-3 border-t border-ink/10 px-8 py-5">
+      <button data-cancel type="button" class="rounded-full border border-ink/15 px-6 py-2.5 text-ink/70 transition hover:text-ink">
+        Cancel
+      </button>
+      <button type="submit" class="rounded-full bg-ink px-6 py-2.5 text-white transition hover:bg-ink/85">Save</button>
+    </footer>
+  </form>
+</dialog>
+
+<script>
+  import { CARD_COLORS, el, icon } from "../scripts/goals/dom";
+  import {
+    createGoal,
+    createProject,
+    LINK_KINDS,
+    loadProjects,
+    normalizeUrl,
+    saveProjects,
+    type Goal,
+    type LinkKind,
+    type Project,
+  } from "../scripts/goals/goals";
+
+  const dialog = document.querySelector<HTMLDialogElement>("[data-editor]")!;
+  const form = dialog.querySelector<HTMLFormElement>("[data-editor-form]")!;
+  const header = dialog.querySelector<HTMLElement>("[data-editor-header]")!;
+  const titleText = dialog.querySelector<HTMLElement>("[data-editor-title]")!;
+  const nameInput = dialog.querySelector<HTMLInputElement>("[data-editor-name]")!;
+  const colorList = dialog.querySelector<HTMLElement>("[data-editor-colors]")!;
+  const linkList = dialog.querySelector<HTMLElement>("[data-editor-links]")!;
+  const goalList = dialog.querySelector<HTMLElement>("[data-editor-goals]")!;
+
+  const LINK_LABELS: Record<LinkKind, string> = {
+    link: "Link",
+    github: "GitHub",
+    book: "Book",
+    video: "Video",
+    docs: "Docs",
+  };
+
+  const inputClasses =
+    "min-w-0 rounded-xl border border-ink/15 px-3 py-2 text-sm outline-none transition focus:border-ink/40";
+
+  // The project being edited. It is a copy: nothing is saved before "Save",
+  // and existing goals keep their id, checkbox and time.
+  let draft: Project = createProject("", CARD_COLORS[0], 0);
+  let isNew = true;
+
+  function removeButton(label: string, onClick: () => void) {
+    const button = el(
+      "button",
+      "grid size-8 shrink-0 place-items-center rounded-full text-ink/40 transition hover:bg-ink/5 hover:text-ink",
+      icon("x"),
+    );
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
+  function textInput(value: string, placeholder: string, onInput: (value: string) => void, extra = "") {
+    const input = el("input", `${inputClasses} ${extra}`);
+    input.type = "text";
+    input.value = value;
+    input.placeholder = placeholder;
+    input.addEventListener("input", () => onInput(input.value));
+    return input;
+  }
+
+  // -------------------------------------------------------------------------
+  // Color
+  // -------------------------------------------------------------------------
+
+  function renderColors() {
+    header.style.backgroundColor = draft.color;
+    colorList.replaceChildren(
+      ...CARD_COLORS.map((color, index) => {
+        const selected = color === draft.color;
+        const swatch = el(
+          "button",
+          `aspect-square w-full rounded-full ring-ink ring-offset-2 transition hover:scale-110 ${selected ? "ring-2" : "ring-0"}`,
+        );
+        swatch.type = "button";
+        swatch.style.backgroundColor = color;
+        swatch.setAttribute("aria-label", `Color ${index + 1}`);
+        swatch.setAttribute("aria-pressed", String(selected));
+        swatch.addEventListener("click", () => {
+          draft.color = color;
+          renderColors();
+        });
+        return swatch;
+      }),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Links
+  // -------------------------------------------------------------------------
+
+  function renderLinks() {
+    linkList.replaceChildren(
+      ...draft.links.map((link, index) => {
+        const kind = el("select", `${inputClasses} w-24 shrink-0`);
+        kind.setAttribute("aria-label", "Icon");
+        for (const option of LINK_KINDS) {
+          const item = el("option", "", LINK_LABELS[option]);
+          item.value = option;
+          kind.append(item);
+        }
+        kind.value = link.kind;
+        kind.addEventListener("change", () => (link.kind = kind.value as LinkKind));
+
+        const url = textInput(link.url, "https://...", (value) => (link.url = value), "min-w-24 flex-1");
+        url.setAttribute("aria-label", "Address");
+        url.dataset.linkIndex = String(index);
+        // On small screens the label goes on its own line, under the address.
+        const label = textInput(
+          link.label,
+          "Label (optional)",
+          (value) => (link.label = value),
+          "order-last w-full sm:order-none sm:w-32",
+        );
+        label.setAttribute("aria-label", "Label");
+
+        return el(
+          "li",
+          "flex flex-wrap items-center gap-2 sm:flex-nowrap",
+          kind,
+          url,
+          label,
+          removeButton("Remove link", () => {
+            draft.links.splice(index, 1);
+            renderLinks();
+          }),
+        );
+      }),
+    );
+  }
+
+  dialog.querySelector("[data-add-link]")!.addEventListener("click", () => {
+    draft.links.push({ kind: "link", url: "", label: "" });
+    renderLinks();
+    linkList.querySelector<HTMLInputElement>(`[data-link-index="${draft.links.length - 1}"]`)?.focus();
+  });
+
+  // -------------------------------------------------------------------------
+  // Goals and sub-goals
+  // -------------------------------------------------------------------------
+
+  /** Adds an empty goal after `index` in `list` and puts the cursor in it. */
+  function addAfter(list: Goal[], index: number) {
+    const goal = createGoal("");
+    list.splice(index + 1, 0, goal);
+    renderGoals();
+    goalList.querySelector<HTMLInputElement>(`[data-goal-id="${goal.id}"]`)?.focus();
+  }
+
+  function goalInput(goal: Goal, list: Goal[], index: number, placeholder: string) {
+    const input = textInput(goal.title, placeholder, (value) => (goal.title = value), "flex-1");
+    input.dataset.goalId = goal.id;
+    input.setAttribute("aria-label", placeholder);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault(); // Enter adds a goal instead of saving the form
+        addAfter(list, index);
+      }
+    });
+    return input;
+  }
+
+  function renderGoals() {
+    goalList.replaceChildren(
+      ...draft.goals.map((goal, index) => {
+        const addSub = el(
+          "button",
+          "grid size-8 shrink-0 place-items-center rounded-full text-ink/40 transition hover:bg-ink/5 hover:text-ink",
+          icon("sub"),
+        );
+        addSub.type = "button";
+        addSub.setAttribute("aria-label", "Add sub-goal");
+        addSub.title = "Add sub-goal";
+        addSub.addEventListener("click", () => addAfter(goal.subgoals, goal.subgoals.length - 1));
+
+        const subgoals = goal.subgoals.map((sub, subIndex) =>
+          el(
+            "li",
+            "flex items-center gap-2",
+            goalInput(sub, goal.subgoals, subIndex, "Sub-goal"),
+            removeButton("Remove sub-goal", () => {
+              goal.subgoals.splice(subIndex, 1);
+              renderGoals();
+            }),
+          ),
+        );
+
+        return el(
+          "li",
+          "",
+          el(
+            "div",
+            "flex items-center gap-2",
+            goalInput(goal, draft.goals, index, "Goal"),
+            addSub,
+            removeButton("Remove goal", () => {
+              draft.goals.splice(index, 1);
+              renderGoals();
+            }),
+          ),
+          subgoals.length > 0 && el("ul", "mt-2 ml-8 space-y-2", ...subgoals),
+        );
+      }),
+    );
+  }
+
+  dialog.querySelector("[data-add-goal]")!.addEventListener("click", () => addAfter(draft.goals, draft.goals.length - 1));
+
+  // -------------------------------------------------------------------------
+  // Opening, saving, cancelling
+  // -------------------------------------------------------------------------
+
+  window.addEventListener("goals:edit", (event) => {
+    const { projectId } = (event as CustomEvent<{ projectId: string | null }>).detail;
+    const existing = projectId ? loadProjects(localStorage).find((p) => p.id === projectId) : undefined;
+
+    isNew = !existing;
+    if (existing) {
+      draft = structuredClone(existing);
+    } else {
+      const randomColor = CARD_COLORS[Math.floor(Math.random() * CARD_COLORS.length)];
+      draft = createProject("", randomColor, Date.now());
+      draft.goals = [createGoal("")];
+    }
+
+    titleText.textContent = isNew ? "New project" : "Edit project";
+    nameInput.value = draft.name;
+    nameInput.removeAttribute("aria-invalid");
+    renderColors();
+    renderLinks();
+    renderGoals();
+    dialog.showModal();
+    nameInput.focus();
+  });
+
+  nameInput.addEventListener("input", () => {
+    draft.name = nameInput.value;
+    nameInput.removeAttribute("aria-invalid");
+  });
+
+  /** Drops empty rows and cleans the text before saving. */
+  function cleaned(project: Project): Project {
+    const cleanGoal = (goal: Goal): Goal => ({
+      ...goal,
+      title: goal.title.trim(),
+      subgoals: goal.subgoals.map(cleanGoal).filter((sub) => sub.title),
+    });
+    return {
+      ...project,
+      name: project.name.trim(),
+      links: project.links
+        .map((link) => ({ ...link, url: normalizeUrl(link.url), label: link.label.trim() }))
+        .filter((link) => link.url),
+      goals: project.goals.map(cleanGoal).filter((goal) => goal.title),
+    };
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const project = cleaned(draft);
+    if (!project.name) {
+      nameInput.setAttribute("aria-invalid", "true");
+      nameInput.focus();
+      return;
+    }
+
+    const projects = loadProjects(localStorage);
+    const saved = isNew
+      ? [...projects, project]
+      : projects.map((p) => (p.id === project.id ? project : p));
+    saveProjects(localStorage, saved);
+    window.dispatchEvent(new CustomEvent("goals:saved"));
+    dialog.close();
+  });
+
+  dialog.querySelector("[data-cancel]")!.addEventListener("click", () => dialog.close());
+</script>

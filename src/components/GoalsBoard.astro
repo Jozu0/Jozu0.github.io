@@ -1,0 +1,364 @@
+---
+// The Goals page content: one card per project, the "+" button, import and
+// export, and the popup that starts a focus session on a goal.
+// The project editor popup is in ProjectEditor.astro.
+---
+
+<main class="min-h-screen bg-white px-6 pt-28 pb-32">
+  <div class="mx-auto max-w-6xl">
+    <header class="mb-10 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="font-display text-4xl font-bold">Goals</h1>
+        <p class="mt-2 text-ink/60">What is left to do, and how far you have come.</p>
+      </div>
+      <div class="flex gap-2 text-sm">
+        <button
+          data-import
+          type="button"
+          class="rounded-full border border-ink/15 px-4 py-2 text-ink/70 transition hover:border-ink/30 hover:text-ink"
+        >
+          Import
+        </button>
+        <button
+          data-export
+          type="button"
+          class="rounded-full border border-ink/15 px-4 py-2 text-ink/70 transition hover:border-ink/30 hover:text-ink"
+        >
+          Export
+        </button>
+        <input data-import-file type="file" accept="application/json,.json" hidden />
+      </div>
+    </header>
+
+    <p data-empty hidden class="rounded-3xl border-2 border-dashed border-ink/15 px-6 py-16 text-center text-ink/50">
+      No projects yet. Click <span class="font-bold text-ink/70">+</span> to create your first one.
+    </p>
+
+    <!-- CSS columns: cards of different heights fill the space like a masonry wall. -->
+    <div data-board class="columns-1 gap-6 md:columns-2 xl:columns-3"></div>
+  </div>
+
+  <button
+    data-new-project
+    type="button"
+    aria-label="New project"
+    class="fixed right-8 bottom-8 z-10 grid size-16 place-items-center rounded-full bg-ink text-white shadow-xl transition hover:scale-105 active:scale-95"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" class="size-7" aria-hidden="true">
+      <path d="M5 12h14M12 5v14"></path>
+    </svg>
+  </button>
+
+  <!-- Asks before starting a focus session on a goal. -->
+  <dialog
+    data-start-dialog
+    aria-labelledby="start-title"
+    class="m-auto w-[calc(100%-3rem)] max-w-sm rounded-3xl bg-white p-8 text-center text-ink shadow-2xl backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
+  >
+    <div data-start-ready>
+      <p data-field="project" class="text-sm text-ink/50"></p>
+      <h2 id="start-title" data-field="goal" class="mt-1 font-display text-2xl font-bold"></h2>
+      <p class="mt-4 text-ink/70">Start a focus session on this goal?</p>
+      <p class="mt-1 text-sm text-ink/45">50 min focus, 10 min break</p>
+      <div class="mt-8 flex justify-center gap-3">
+        <button data-close type="button" class="min-w-28 rounded-full border border-ink/15 px-6 py-2.5 text-ink/70 transition hover:text-ink">
+          Not now
+        </button>
+        <button data-start type="button" class="min-w-28 rounded-full bg-ink px-6 py-2.5 text-white transition hover:bg-ink/85">
+          Start
+        </button>
+      </div>
+    </div>
+
+    <div data-start-busy hidden>
+      <h2 class="font-display text-2xl font-bold">A session is already running</h2>
+      <p class="mt-4 text-ink/70">Stop it on the Focus page before starting a new one.</p>
+      <div class="mt-8 flex justify-center gap-3">
+        <button data-close type="button" class="min-w-28 rounded-full border border-ink/15 px-6 py-2.5 text-ink/70 transition hover:text-ink">
+          Close
+        </button>
+        <a href="/focus" class="min-w-28 rounded-full bg-ink px-6 py-2.5 text-white transition hover:bg-ink/85">Go to Focus</a>
+      </div>
+    </div>
+  </dialog>
+</main>
+
+<script>
+  import { formatHoursMinutes } from "../scripts/focus/format";
+  import { loadActiveSession } from "../scripts/focus/active-session";
+  import { el, icon } from "../scripts/goals/dom";
+  import {
+    findGoal,
+    formatGoalParam,
+    formatSince,
+    goalTime,
+    isGoalDone,
+    lastActivity,
+    linkText,
+    loadProjects,
+    parseProjects,
+    progress,
+    projectTime,
+    safeHref,
+    saveProjects,
+    setGoalDone,
+    type Goal,
+    type GoalRef,
+    type Project,
+    type ProjectLink,
+  } from "../scripts/goals/goals";
+
+  const board = document.querySelector<HTMLElement>("[data-board]")!;
+  const empty = document.querySelector<HTMLElement>("[data-empty]")!;
+  const startDialog = document.querySelector<HTMLDialogElement>("[data-start-dialog]")!;
+  const importFile = document.querySelector<HTMLInputElement>("[data-import-file]")!;
+
+  let projects = loadProjects(localStorage);
+
+  function save() {
+    saveProjects(localStorage, projects);
+  }
+
+  // -------------------------------------------------------------------------
+  // Cards
+  // -------------------------------------------------------------------------
+
+  function render() {
+    const now = Date.now();
+    empty.hidden = projects.length > 0;
+    board.replaceChildren(...projects.map((project) => card(project, now)));
+  }
+
+  function iconButton(name: "pencil" | "trash", label: string, onClick: () => void) {
+    const button = el(
+      "button",
+      "grid size-8 place-items-center rounded-full text-ink/60 transition hover:bg-white/60 hover:text-ink",
+      icon(name),
+    );
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
+  function linkPill(link: ProjectLink) {
+    const href = safeHref(link.url);
+    const classes = "inline-flex items-center gap-1.5 rounded-full bg-white/60 px-3 py-1 text-sm text-ink/80";
+    // A link that is not http or https is shown as plain text, never opened.
+    if (!href) return el("li", "", el("span", classes, icon(link.kind), linkText(link)));
+    const a = el("a", `${classes} transition hover:bg-white hover:text-ink`, icon(link.kind), linkText(link));
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return el("li", "", a);
+  }
+
+  function checkbox(checked: boolean, label: string, onChange: (checked: boolean) => void) {
+    const input = el(
+      "input",
+      "peer size-5 cursor-pointer appearance-none rounded-md border-2 border-ink/35 bg-white/70 transition checked:border-ink/80 checked:bg-ink/80",
+    );
+    input.type = "checkbox";
+    input.checked = checked;
+    input.setAttribute("aria-label", label);
+    input.addEventListener("change", () => onChange(input.checked));
+    const mark = icon(
+      "check",
+      "pointer-events-none absolute inset-0 m-auto size-3.5 text-white opacity-0 transition peer-checked:opacity-100",
+    );
+    return el("span", "relative mt-0.5 grid shrink-0", input, mark);
+  }
+
+  function goalItem(project: Project, goal: Goal): HTMLLIElement {
+    const ref: GoalRef = { projectId: project.id, goalId: goal.id };
+    const done = isGoalDone(goal);
+    const hasSubgoals = goal.subgoals.length > 0;
+    const titleClasses = done ? "text-ink/45 line-through" : "";
+
+    // Goals with sub-goals are only a heading: sessions start on the sub-goals.
+    let title: HTMLElement;
+    if (hasSubgoals) {
+      title = el("span", `min-w-0 flex-1 font-bold ${titleClasses}`, goal.title);
+    } else {
+      title = el(
+        "button",
+        `group/goal flex min-w-0 flex-1 items-start gap-2 text-left ${titleClasses}`,
+        el("span", "min-w-0 break-words group-hover/goal:underline group-hover/goal:underline-offset-4", goal.title),
+        icon("play", "mt-1 size-3.5 shrink-0 fill-current opacity-0 transition group-hover/goal:opacity-60"),
+      );
+      (title as HTMLButtonElement).type = "button";
+      title.title = "Start a focus session";
+      title.addEventListener("click", () => askToStart(ref));
+    }
+
+    const time = goalTime(goal);
+    const row = el(
+      "div",
+      "flex items-start gap-3 rounded-xl px-2 py-1.5 transition hover:bg-white/40",
+      checkbox(done, goal.title, (checked) => {
+        projects = setGoalDone(projects, ref, checked, Date.now());
+        save();
+        render();
+      }),
+      title,
+      time > 0 && el("span", "mt-0.5 shrink-0 text-xs text-ink/50 tabular-nums", formatHoursMinutes(time)),
+    );
+
+    return el(
+      "li",
+      "",
+      row,
+      hasSubgoals && el("ul", "ml-8", ...goal.subgoals.map((sub) => goalItem(project, sub))),
+    );
+  }
+
+  function card(project: Project, now: number) {
+    const { done, total } = progress(project);
+    const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+    const last = lastActivity(project);
+
+    const fill = el("div", "h-full rounded-full bg-ink/75 transition-[width] duration-500");
+    fill.style.width = `${percent}%`;
+
+    const article = el(
+      "article",
+      "group/card mb-6 break-inside-avoid rounded-3xl p-6 shadow-sm ring-1 ring-black/5",
+      el(
+        "header",
+        "flex items-start justify-between gap-3",
+        el("h2", "min-w-0 font-display text-2xl leading-tight font-bold break-words", project.name),
+        el(
+          "div",
+          "flex shrink-0 gap-1 transition sm:opacity-0 sm:group-hover/card:opacity-100 sm:focus-within:opacity-100",
+          iconButton("pencil", "Edit project", () =>
+            window.dispatchEvent(new CustomEvent("goals:edit", { detail: { projectId: project.id } })),
+          ),
+          iconButton("trash", "Delete project", () => deleteProject(project)),
+        ),
+      ),
+      project.links.length > 0 && el("ul", "mt-3 flex flex-wrap gap-2", ...project.links.map(linkPill)),
+      el(
+        "div",
+        "mt-5",
+        el(
+          "div",
+          "flex items-baseline justify-between",
+          el("span", "text-sm text-ink/60", `${percent}%`),
+          el("span", "font-display text-lg font-bold tabular-nums", `${done}/${total}`),
+        ),
+        el("div", "mt-1 h-2.5 overflow-hidden rounded-full bg-white/60", fill),
+      ),
+      el(
+        "p",
+        "mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink/60",
+        el("span", "inline-flex items-center gap-1.5", icon("clock", "size-3.5"), `${formatHoursMinutes(projectTime(project))} focused`),
+        el(
+          "span",
+          "inline-flex items-center gap-1.5",
+          icon("calendar", "size-3.5"),
+          last === null ? "Not started yet" : `Last worked ${formatSince(last, now)}`,
+        ),
+      ),
+      project.goals.length > 0
+        ? el("ul", "mt-4 -mx-2", ...project.goals.map((goal) => goalItem(project, goal)))
+        : el("p", "mt-4 text-sm text-ink/50", "No goals yet."),
+    );
+    article.style.backgroundColor = project.color;
+    return article;
+  }
+
+  function deleteProject(project: Project) {
+    if (!confirm(`Delete "${project.name}" and all its goals?`)) return;
+    projects = projects.filter((p) => p.id !== project.id);
+    save();
+    render();
+  }
+
+  // -------------------------------------------------------------------------
+  // Starting a focus session on a goal
+  // -------------------------------------------------------------------------
+
+  let pendingStart: GoalRef | null = null;
+
+  function askToStart(ref: GoalRef) {
+    const found = findGoal(projects, ref);
+    if (!found) return;
+    const busy = loadActiveSession(localStorage) !== null;
+    startDialog.querySelector<HTMLElement>("[data-start-ready]")!.hidden = busy;
+    startDialog.querySelector<HTMLElement>("[data-start-busy]")!.hidden = !busy;
+    startDialog.querySelector<HTMLElement>('[data-field="project"]')!.textContent = found.parent
+      ? `${found.project.name} / ${found.parent.title}`
+      : found.project.name;
+    startDialog.querySelector<HTMLElement>('[data-field="goal"]')!.textContent = found.goal.title;
+    pendingStart = ref;
+    startDialog.showModal();
+  }
+
+  startDialog.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    if (target === startDialog || target.closest("[data-close]")) startDialog.close();
+    if (target.closest("[data-start]") && pendingStart) {
+      location.href = `/focus?goal=${formatGoalParam(pendingStart)}`;
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Import and export
+  // -------------------------------------------------------------------------
+
+  document.querySelector("[data-export]")!.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(projects, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `goals-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.querySelector("[data-import]")!.addEventListener("click", () => importFile.click());
+
+  importFile.addEventListener("change", async () => {
+    const file = importFile.files?.[0];
+    importFile.value = ""; // allows importing the same file again later
+    if (!file) return;
+    const imported = parseProjects(await file.text());
+    if (!imported) {
+      alert("This file is not a Goals export.");
+      return;
+    }
+    const message =
+      projects.length > 0
+        ? `Replace your ${projects.length} projects with the ${imported.length} from this file?`
+        : `Import ${imported.length} projects?`;
+    if (!confirm(message)) return;
+    projects = imported;
+    save();
+    render();
+  });
+
+  // -------------------------------------------------------------------------
+  // Staying up to date
+  // -------------------------------------------------------------------------
+
+  // The "+" button opens the editor on an empty project.
+  document.querySelector("[data-new-project]")!.addEventListener("click", () =>
+    window.dispatchEvent(new CustomEvent("goals:edit", { detail: { projectId: null } })),
+  );
+
+  // The editor saved a project.
+  window.addEventListener("goals:saved", () => {
+    projects = loadProjects(localStorage);
+    render();
+  });
+
+  // Coming back to the tab after a focus session: times and dates changed.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      projects = loadProjects(localStorage);
+      render();
+    }
+  });
+
+  render();
+</script>
