@@ -1,0 +1,74 @@
+---
+// Small YouTube player in the bottom right corner. It follows the timer:
+// plays when the session runs, pauses with it and stops at the end.
+// It stays visible on purpose: YouTube's terms do not allow hiding the player,
+// and it must be at least 200x200 pixels.
+---
+
+<div
+  data-music
+  hidden
+  class="fixed right-6 bottom-6 z-10 overflow-hidden rounded-2xl border border-white/10 opacity-50 shadow-2xl transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100"
+>
+  <!-- The YouTube API replaces this element with its <iframe>. -->
+  <div data-music-target class="size-[200px] bg-night-950"></div>
+</div>
+
+<script>
+  import { loadYouTubeApi, type YouTubePlayer } from "../scripts/focus/youtube-api";
+
+  const container = document.querySelector<HTMLElement>("[data-music]")!;
+  const target = container.querySelector<HTMLElement>("[data-music-target]")!;
+
+  let player: YouTubePlayer | null = null;
+  let loadedVideoId: string | null = null;
+
+  // Start loading the API as soon as the page opens, so music starts fast on Start.
+  const api = loadYouTubeApi();
+
+  async function play(videoId: string) {
+    container.hidden = false;
+
+    if (player && loadedVideoId === videoId) {
+      player.playVideo();
+      return;
+    }
+    if (player) {
+      player.loadVideoById({ videoId }); // also starts playing
+      loadedVideoId = videoId;
+      return;
+    }
+
+    const YT = await api;
+    loadedVideoId = videoId;
+    player = new YT.Player(target, {
+      width: 200,
+      height: 200,
+      videoId,
+      playerVars: {
+        autoplay: 1,
+        playsinline: 1,
+        rel: 0,
+        // Repeat the video forever: looping needs the video id as a playlist.
+        loop: 1,
+        playlist: videoId,
+      },
+      events: { onReady: (event) => event.target.playVideo() },
+    });
+  }
+
+  // The timer announces each change of status; the music follows it.
+  window.addEventListener("focus:status", (event) => {
+    const { status, videoId } = (event as CustomEvent<{ status: string; videoId: string | null }>)
+      .detail;
+
+    if (status === "running" && videoId) {
+      void play(videoId);
+    } else if (status === "paused") {
+      player?.pauseVideo();
+    } else if (status === "idle") {
+      player?.stopVideo();
+      container.hidden = true;
+    }
+  });
+</script>

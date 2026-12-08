@@ -9,6 +9,8 @@ export const ACTIVE_KEY = "focus.active.v1";
 export interface ActiveSession {
   name: string;
   state: TimerState;
+  /** YouTube video played during the session, if any. */
+  videoId: string | null;
   /** Last time the page was open and updating the timer. */
   lastSeenAt: number;
 }
@@ -43,7 +45,12 @@ export function loadActiveSession(storage: Storage): ActiveSession | null {
   try {
     const parsed: unknown = JSON.parse(storage.getItem(ACTIVE_KEY) ?? "null");
     if (!isActiveSession(parsed)) return null;
-    return { ...parsed, state: pause(parsed.state, parsed.lastSeenAt) };
+    return {
+      ...parsed,
+      // Older saves have no videoId: treat them as sessions without music.
+      videoId: typeof parsed.videoId === "string" ? parsed.videoId : null,
+      state: pause(parsed.state, parsed.lastSeenAt),
+    };
   } catch {
     return null;
   }

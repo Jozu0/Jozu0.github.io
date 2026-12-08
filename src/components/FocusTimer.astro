@@ -15,6 +15,20 @@
       class="w-full rounded-full border border-white/10 bg-white/5 px-6 py-3 text-center text-moonlight placeholder:text-moonlight/40 backdrop-blur-md transition-colors outline-none focus:border-moonlight/40"
     />
 
+    <div class="-mt-4 w-full">
+      <input
+        data-music-url
+        type="url"
+        placeholder="YouTube link for music (optional)"
+        aria-label="YouTube link for music"
+        aria-describedby="music-error"
+        class="w-full rounded-full border border-white/10 bg-white/5 px-6 py-3 text-center text-sm text-moonlight placeholder:text-moonlight/40 backdrop-blur-md transition-colors outline-none focus:border-moonlight/40 aria-invalid:border-blush/70"
+      />
+      <p id="music-error" data-music-error hidden class="mt-2 text-sm text-blush">
+        That doesn't look like a YouTube link.
+      </p>
+    </div>
+
     <button
       data-start
       type="button"
@@ -84,6 +98,9 @@
     tick,
     type TimerConfig,
   } from "../scripts/focus/timer";
+  import { parseYouTubeId } from "../scripts/focus/youtube";
+
+  const MUSIC_URL_KEY = "focus.music-url.v1";
 
   // In development, open /focus?fast to test with 20 s focus / 8 s break.
   const fastMode = import.meta.env.DEV && new URLSearchParams(location.search).has("fast");
@@ -101,20 +118,46 @@
   const clock = $("[data-clock]");
   const focused = $("[data-focused]");
   const toggleButton = $<HTMLButtonElement>("[data-toggle]");
+  const musicInput = $<HTMLInputElement>("[data-music-url]");
+  const musicError = $("[data-music-error]");
+
+  // Prefill the last music link, so a favorite playlist does not need pasting every time.
+  musicInput.value = localStorage.getItem(MUSIC_URL_KEY) ?? "";
+
+  function setMusicError(visible: boolean) {
+    musicError.hidden = !visible;
+    musicInput.toggleAttribute("aria-invalid", visible);
+  }
+  musicInput.addEventListener("input", () => setMusicError(false));
 
   const baseTitle = document.title;
   // Restore a session left open when the tab was closed (it comes back paused).
   const restored = loadActiveSession(localStorage);
   let state = restored?.state ?? createTimer();
   let currentName = restored?.name ?? "";
+  let currentVideoId = restored?.videoId ?? null;
 
   // Keeps the session in progress in localStorage, or removes it when idle.
   function persist() {
     if (state.status === "idle") {
       clearActiveSession(localStorage);
     } else {
-      saveActiveSession(localStorage, { name: currentName, state, lastSeenAt: Date.now() });
+      saveActiveSession(localStorage, {
+        name: currentName,
+        state,
+        videoId: currentVideoId,
+        lastSeenAt: Date.now(),
+      });
     }
+  }
+
+  // Tells the rest of the page (the music player) that the status changed.
+  function announceStatus() {
+    window.dispatchEvent(
+      new CustomEvent("focus:status", {
+        detail: { status: state.status, videoId: currentVideoId },
+      }),
+    );
   }
 
   function render() {
@@ -155,11 +198,23 @@
   }
 
   $("[data-start]").addEventListener("click", () => {
+    // An invalid link blocks the start: the user clearly wanted music.
+    const musicUrl = musicInput.value.trim();
+    const videoId = parseYouTubeId(musicUrl);
+    if (musicUrl && !videoId) {
+      setMusicError(true);
+      musicInput.focus();
+      return;
+    }
+    localStorage.setItem(MUSIC_URL_KEY, musicUrl);
+
     unlockAudio(); // the click is the user gesture that allows sounds later
     currentName = nameInput.value.trim() || "Untitled session";
+    currentVideoId = videoId;
     state = start(state, Date.now());
     render();
     persist();
+    announceStatus();
   });
 
   toggleButton.addEventListener("click", () => {
@@ -168,6 +223,7 @@
     unlockAudio(); // needed after a restored session, where Start was never clicked
     render();
     persist();
+    announceStatus();
   });
 
   $("[data-stop]").addEventListener("click", () => {
@@ -182,8 +238,10 @@
       );
     }
     nameInput.value = "";
+    currentVideoId = null;
     render();
     persist();
+    announceStatus();
   });
 
   setInterval(update, 250);

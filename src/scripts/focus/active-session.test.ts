@@ -14,10 +14,11 @@ describe("active session", () => {
   it("comes back paused at the last seen time, so time away is not counted", () => {
     const storage = createMemoryStorage();
     const running = start(createTimer(), T0);
-    saveActiveSession(storage, { name: "Writing", state: running, lastSeenAt: T0 + 30_000 });
+    saveActiveSession(storage, { name: "Writing", state: running, videoId: "jfKfPfyJRdk", lastSeenAt: T0 + 30_000 });
 
     const restored = loadActiveSession(storage)!;
     expect(restored.name).toBe("Writing");
+    expect(restored.videoId).toBe("jfKfPfyJRdk");
     expect(restored.state.status).toBe("paused");
     // One hour later, still only the 30 s seen before closing the tab.
     expect(focusTime(restored.state, T0 + 3_600_000)).toBe(30_000);
@@ -31,7 +32,7 @@ describe("active session", () => {
 
   it("can be cleared", () => {
     const storage = createMemoryStorage();
-    saveActiveSession(storage, { name: "x", state: start(createTimer(), T0), lastSeenAt: T0 });
+    saveActiveSession(storage, { name: "x", state: start(createTimer(), T0), videoId: null, lastSeenAt: T0 });
     clearActiveSession(storage);
     expect(loadActiveSession(storage)).toBeNull();
   });
