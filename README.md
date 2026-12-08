@@ -67,6 +67,7 @@ A calm place to work: a Pomodoro timer on top of a dim, rainy night ambiance, wi
   - the number of times the page was left during the session (see section 5).
 - When there is no session yet, the list shows: "No past sessions yet".
 - Sessions are stored **in the browser** with `localStorage`. They survive closing the tab or the browser, but they are not shared between devices or people. Shared sessions will come with the back-end.
+- The session in progress is saved continuously. If the tab is closed or reloaded, the session comes back **paused**, at the moment the page was last open: time spent away does not count as focus time.
 
 ### 4. Music
 

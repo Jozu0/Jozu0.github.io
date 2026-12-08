@@ -68,6 +68,11 @@
   import { formatClock, formatHoursMinutes } from "../scripts/focus/format";
   import { playChime, unlockAudio } from "../scripts/focus/chime";
   import {
+    clearActiveSession,
+    loadActiveSession,
+    saveActiveSession,
+  } from "../scripts/focus/active-session";
+  import {
     createTimer,
     focusTime,
     pause,
@@ -98,8 +103,19 @@
   const toggleButton = $<HTMLButtonElement>("[data-toggle]");
 
   const baseTitle = document.title;
-  let state = createTimer();
-  let currentName = "";
+  // Restore a session left open when the tab was closed (it comes back paused).
+  const restored = loadActiveSession(localStorage);
+  let state = restored?.state ?? createTimer();
+  let currentName = restored?.name ?? "";
+
+  // Keeps the session in progress in localStorage, or removes it when idle.
+  function persist() {
+    if (state.status === "idle") {
+      clearActiveSession(localStorage);
+    } else {
+      saveActiveSession(localStorage, { name: currentName, state, lastSeenAt: Date.now() });
+    }
+  }
 
   function render() {
     const now = Date.now();
@@ -135,6 +151,7 @@
     state = result.state;
     if (result.phaseChanges > 0) playChime(state.phase);
     render();
+    persist();
   }
 
   $("[data-start]").addEventListener("click", () => {
@@ -142,12 +159,15 @@
     currentName = nameInput.value.trim() || "Untitled session";
     state = start(state, Date.now());
     render();
+    persist();
   });
 
   toggleButton.addEventListener("click", () => {
     const now = Date.now();
     state = state.status === "paused" ? resume(state, now) : pause(state, now);
+    unlockAudio(); // needed after a restored session, where Start was never clicked
     render();
+    persist();
   });
 
   $("[data-stop]").addEventListener("click", () => {
@@ -163,6 +183,7 @@
     }
     nameInput.value = "";
     render();
+    persist();
   });
 
   setInterval(update, 250);
