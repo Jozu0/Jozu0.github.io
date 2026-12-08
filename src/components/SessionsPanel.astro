@@ -29,7 +29,7 @@
         aria-label="Close"
         class="grid size-9 place-items-center rounded-full text-xl text-moonlight/60 transition hover:bg-white/10 hover:text-moonlight"
       >
-        Ã—
+        ×
       </button>
     </header>
 
@@ -83,7 +83,7 @@
       const field = (name: string) => item.querySelector<HTMLElement>(`[data-field="${name}"]`)!;
       // textContent, never innerHTML: the name is typed by the user.
       field("name").textContent = session.name;
-      field("date").textContent = `${dateFormat.format(session.startedAt)} · ${describeLeaves(session.leaves)}`;
+      field("date").textContent = `${dateFormat.format(session.startedAt)} - ${describeLeaves(session.leaves)}`;
       field("focus").textContent = formatHoursMinutes(session.focusMs);
       return item;
     });

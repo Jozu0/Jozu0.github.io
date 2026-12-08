@@ -4,30 +4,20 @@
 ---
 
 <section data-focus-timer class="relative z-[1] flex w-full max-w-md flex-col items-center text-center">
-  <!-- Idle screen: optional session name and the Start button. -->
-  <div data-idle class="flex w-full flex-col items-center gap-8">
+  <!--
+    Idle screen. Only the Start button takes space in the layout, so it sits
+    exactly in the center of the screen; the session name is placed above it
+    and the hint and music link below it, without pushing it.
+  -->
+  <div data-idle class="relative flex w-full flex-col items-center">
     <input
       data-name
       type="text"
       maxlength="60"
       placeholder="What are you focusing on?"
       aria-label="Session name"
-      class="w-full rounded-full border border-white/10 bg-white/5 px-6 py-3 text-center text-moonlight placeholder:text-moonlight/40 backdrop-blur-md transition-colors outline-none focus:border-moonlight/40"
+      class="absolute bottom-full mb-10 w-full rounded-full border border-white/10 bg-white/5 px-6 py-3 text-center text-moonlight placeholder:text-moonlight/40 backdrop-blur-md transition-colors outline-none focus:border-moonlight/40"
     />
-
-    <div class="-mt-4 w-full">
-      <input
-        data-music-url
-        type="url"
-        placeholder="YouTube link for music (optional)"
-        aria-label="YouTube link for music"
-        aria-describedby="music-error"
-        class="w-full rounded-full border border-white/10 bg-white/5 px-6 py-3 text-center text-sm text-moonlight placeholder:text-moonlight/40 backdrop-blur-md transition-colors outline-none focus:border-moonlight/40 aria-invalid:border-blush/70"
-      />
-      <p id="music-error" data-music-error hidden class="mt-2 text-sm text-blush">
-        That doesn't look like a YouTube link.
-      </p>
-    </div>
 
     <button
       data-start
@@ -38,7 +28,24 @@
       Start
     </button>
 
-    <p class="text-sm tracking-wide text-moonlight/50">50 min focus Â· 10 min break</p>
+    <div class="absolute top-full mt-8 flex w-full flex-col items-center gap-10">
+      <p class="text-sm tracking-wide text-moonlight/50">50 min focus, 10 min break</p>
+
+      <!-- Music link: lower and smaller, it is a secondary option. -->
+      <div class="w-full max-w-xs">
+        <input
+          data-music-url
+          type="url"
+          placeholder="YouTube link for music (optional)"
+          aria-label="YouTube link for music"
+          aria-describedby="music-error"
+          class="w-full rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-center text-xs text-moonlight placeholder:text-moonlight/35 backdrop-blur-md transition-colors outline-none focus:border-moonlight/40 aria-invalid:border-blush/70"
+        />
+        <p id="music-error" data-music-error hidden class="mt-2 text-xs text-blush">
+          That doesn't look like a YouTube link.
+        </p>
+      </div>
+    </div>
   </div>
 
   <!-- Running screen: phase, countdown, total focus time and controls. -->
