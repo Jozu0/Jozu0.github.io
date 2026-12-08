@@ -1,0 +1,81 @@
+---
+// When a session started from the Goals page is stopped, its focus time is
+// added to the goal and this popup asks whether the goal is finished.
+---
+
+<dialog
+  data-goal-checkin
+  aria-labelledby="goal-checkin-title"
+  class="m-auto w-[calc(100%-3rem)] max-w-sm rounded-3xl border border-white/10 bg-night-900/90 p-8 text-center text-moonlight shadow-2xl backdrop-blur-xl backdrop:bg-night-950/60 backdrop:backdrop-blur-sm"
+>
+  <p data-field="added" class="text-sm text-moonlight/50"></p>
+  <h2 id="goal-checkin-title" class="mt-2 font-display text-2xl">Did you finish this goal?</h2>
+  <p data-field="goal" class="mt-3 text-moonlight/80"></p>
+
+  <div class="mt-8 flex justify-center gap-3">
+    <button
+      data-answer="not-yet"
+      type="button"
+      class="min-w-28 rounded-full border border-white/10 bg-white/5 px-6 py-2.5 text-moonlight/80 transition hover:bg-white/15 hover:text-moonlight"
+    >
+      Not yet
+    </button>
+    <button
+      data-answer="done"
+      type="button"
+      class="min-w-28 rounded-full border border-moonlight/30 bg-white/15 px-6 py-2.5 text-moonlight transition hover:bg-white/25"
+    >
+      Done
+    </button>
+  </div>
+
+  <a href="/goals" class="mt-6 inline-block text-sm text-moonlight/50 underline-offset-4 hover:text-moonlight hover:underline">
+    Open Goals
+  </a>
+</dialog>
+
+<script>
+  import { formatHoursMinutes } from "../scripts/focus/format";
+  import {
+    addFocusTime,
+    findGoal,
+    loadProjects,
+    saveProjects,
+    setGoalDone,
+    type GoalRef,
+  } from "../scripts/goals/goals";
+
+  const dialog = document.querySelector<HTMLDialogElement>("[data-goal-checkin]")!;
+  const field = (name: string) => dialog.querySelector<HTMLElement>(`[data-field="${name}"]`)!;
+
+  let currentGoal: GoalRef | null = null;
+
+  window.addEventListener("focus:session-ended", (event) => {
+    const { goal, focusMs, endedAt } = (event as CustomEvent<{
+      goal: GoalRef | null;
+      focusMs: number;
+      endedAt: number;
+    }>).detail;
+    if (!goal) return;
+
+    // The time is saved first: closing the popup without answering keeps it.
+    const projects = addFocusTime(loadProjects(localStorage), goal, focusMs, endedAt);
+    saveProjects(localStorage, projects);
+
+    const found = findGoal(projects, goal);
+    if (!found) return; // the goal was deleted during the session
+    currentGoal = goal;
+    field("added").textContent = `+${formatHoursMinutes(focusMs)} on ${found.project.name}`;
+    field("goal").textContent = found.goal.title;
+    dialog.showModal();
+  });
+
+  dialog.addEventListener("click", (event) => {
+    const answer = (event.target as HTMLElement).closest<HTMLElement>("[data-answer]")?.dataset.answer;
+    if (!answer) return;
+    if (answer === "done" && currentGoal) {
+      saveProjects(localStorage, setGoalDone(loadProjects(localStorage), currentGoal, true, Date.now()));
+    }
+    dialog.close();
+  });
+</script>

@@ -107,6 +107,13 @@
     type TimerConfig,
   } from "../scripts/focus/timer";
   import { parseYouTubeId } from "../scripts/focus/youtube";
+  import {
+    findGoal,
+    loadProjects,
+    parseGoalParam,
+    sessionName as goalSessionName,
+    type GoalRef,
+  } from "../scripts/goals/goals";
 
   const MUSIC_URL_KEY = "focus.music-url.v1";
 
@@ -145,6 +152,8 @@
   let currentName = restored?.name ?? "";
   let currentVideoId = restored?.videoId ?? null;
   let leaves = restored?.leaves ?? 0;
+  // Goal of the Goals page this session works on, if any.
+  let currentGoal: GoalRef | null = restored?.goal ?? null;
 
   // Keeps the session in progress in localStorage, or removes it when idle.
   function persist() {
@@ -157,6 +166,7 @@
         videoId: currentVideoId,
         leaves,
         lastSeenAt: Date.now(),
+        goal: currentGoal,
       });
     }
   }
@@ -207,6 +217,18 @@
     persist();
   }
 
+  function startSession(name: string, videoId: string | null, goal: GoalRef | null) {
+    unlockAudio(); // after a click, this allows sounds later
+    currentName = name;
+    currentVideoId = videoId;
+    currentGoal = goal;
+    leaves = 0;
+    state = start(state, Date.now());
+    render();
+    persist();
+    announceStatus();
+  }
+
   $("[data-start]").addEventListener("click", () => {
     // An invalid link blocks the start: the user clearly wanted music.
     const musicUrl = musicInput.value.trim();
@@ -217,15 +239,7 @@
       return;
     }
     localStorage.setItem(MUSIC_URL_KEY, musicUrl);
-
-    unlockAudio(); // the click is the user gesture that allows sounds later
-    currentName = nameInput.value.trim() || "Untitled session";
-    currentVideoId = videoId;
-    leaves = 0;
-    state = start(state, Date.now());
-    render();
-    persist();
-    announceStatus();
+    startSession(nameInput.value.trim() || "Untitled session", videoId, null);
   });
 
   toggleButton.addEventListener("click", () => {
@@ -244,12 +258,13 @@
       // Other parts of the page (past sessions) listen to this event.
       window.dispatchEvent(
         new CustomEvent("focus:session-ended", {
-          detail: { ...result.summary, name: currentName, leaves },
+          detail: { ...result.summary, name: currentName, leaves, goal: currentGoal },
         }),
       );
     }
     nameInput.value = "";
     currentVideoId = null;
+    currentGoal = null;
     leaves = 0;
     render();
     persist();
@@ -267,4 +282,20 @@
 
   setInterval(update, 250);
   render();
+
+  // Opened from the Goals page (/focus?goal=...): start a session on that goal
+  // right away, with the last music link. A session already in progress wins.
+  const params = new URLSearchParams(location.search);
+  const goalRef = parseGoalParam(params.get("goal"));
+  if (goalRef) {
+    params.delete("goal");
+    const query = params.toString();
+    // Remove the goal from the address, so a reload does not start a second session.
+    history.replaceState(null, "", location.pathname + (query ? `?${query}` : ""));
+
+    const found = findGoal(loadProjects(localStorage), goalRef);
+    if (found && state.status === "idle") {
+      startSession(goalSessionName(found), parseYouTubeId(musicInput.value), goalRef);
+    }
+  }
 </script>
