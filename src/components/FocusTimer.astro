@@ -1,0 +1,170 @@
+---
+// Pomodoro timer UI: a Start screen, then the countdown with Pause / Resume
+// and Stop. The logic lives in src/scripts/focus/timer.ts.
+---
+
+<section data-focus-timer class="relative z-[1] flex w-full max-w-md flex-col items-center text-center">
+  <!-- Idle screen: optional session name and the Start button. -->
+  <div data-idle class="flex w-full flex-col items-center gap-8">
+    <input
+      data-name
+      type="text"
+      maxlength="60"
+      placeholder="What are you focusing on?"
+      aria-label="Session name"
+      class="w-full rounded-full border border-white/10 bg-white/5 px-6 py-3 text-center text-moonlight placeholder:text-moonlight/40 backdrop-blur-md transition-colors outline-none focus:border-moonlight/40"
+    />
+
+    <button
+      data-start
+      type="button"
+      class="group relative grid size-40 place-items-center rounded-full border border-moonlight/30 bg-white/5 font-display text-2xl text-moonlight shadow-[0_0_60px_rgba(223,230,255,0.15)] backdrop-blur-md transition hover:scale-105 hover:shadow-[0_0_90px_rgba(223,230,255,0.3)] active:scale-95"
+    >
+      <span class="absolute inset-2 rounded-full border border-moonlight/10"></span>
+      Start
+    </button>
+
+    <p class="text-sm tracking-wide text-moonlight/50">50 min focus · 10 min break</p>
+  </div>
+
+  <!-- Running screen: phase, countdown, total focus time and controls. -->
+  <div data-running hidden class="flex w-full flex-col items-center gap-6">
+    <p data-session-name class="max-w-full truncate text-sm text-moonlight/60"></p>
+
+    <p class="flex items-center gap-2 text-sm tracking-[0.3em] text-moonlight/80 uppercase">
+      <span data-phase-dot class="size-2 rounded-full bg-moonlight"></span>
+      <span data-phase>Focus</span>
+    </p>
+
+    <p
+      data-clock
+      class="font-display text-7xl text-moonlight tabular-nums drop-shadow-[0_0_25px_rgba(223,230,255,0.35)] sm:text-8xl"
+    >
+      50:00
+    </p>
+
+    <p class="text-sm text-moonlight/50">Focused <span data-focused>0m</span></p>
+
+    <div class="flex gap-3">
+      <button
+        data-toggle
+        type="button"
+        class="min-w-28 rounded-full border border-white/10 bg-white/10 px-6 py-2.5 text-moonlight backdrop-blur-md transition hover:bg-white/20"
+      >
+        Pause
+      </button>
+      <button
+        data-stop
+        type="button"
+        class="min-w-28 rounded-full border border-white/10 bg-white/5 px-6 py-2.5 text-moonlight/70 backdrop-blur-md transition hover:bg-white/15 hover:text-moonlight"
+      >
+        Stop
+      </button>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { formatClock, formatHoursMinutes } from "../scripts/focus/format";
+  import { playChime, unlockAudio } from "../scripts/focus/chime";
+  import {
+    createTimer,
+    focusTime,
+    pause,
+    POMODORO_50_10,
+    remaining,
+    resume,
+    start,
+    stop,
+    tick,
+    type TimerConfig,
+  } from "../scripts/focus/timer";
+
+  // In development, open /focus?fast to test with 20 s focus / 8 s break.
+  const fastMode = import.meta.env.DEV && new URLSearchParams(location.search).has("fast");
+  const config: TimerConfig = fastMode ? { focusMs: 20_000, breakMs: 8_000 } : POMODORO_50_10;
+
+  const root = document.querySelector<HTMLElement>("[data-focus-timer]")!;
+  const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+
+  const idleView = $("[data-idle]");
+  const runningView = $("[data-running]");
+  const nameInput = $<HTMLInputElement>("[data-name]");
+  const sessionName = $("[data-session-name]");
+  const phaseLabel = $("[data-phase]");
+  const phaseDot = $("[data-phase-dot]");
+  const clock = $("[data-clock]");
+  const focused = $("[data-focused]");
+  const toggleButton = $<HTMLButtonElement>("[data-toggle]");
+
+  const baseTitle = document.title;
+  let state = createTimer();
+  let currentName = "";
+
+  function render() {
+    const now = Date.now();
+    const active = state.status !== "idle";
+
+    idleView.hidden = active;
+    runningView.hidden = !active;
+
+    if (!active) {
+      document.title = baseTitle;
+      return;
+    }
+
+    const isFocus = state.phase === "focus";
+    const left = formatClock(remaining(state, config, now));
+
+    sessionName.textContent = currentName;
+    phaseLabel.textContent = isFocus ? "Focus" : "Break";
+    phaseDot.classList.toggle("bg-moonlight", isFocus);
+    phaseDot.classList.toggle("bg-thistle", !isFocus);
+    clock.textContent = left;
+    clock.classList.toggle("opacity-60", state.status === "paused");
+    focused.textContent = formatHoursMinutes(focusTime(state, now));
+    toggleButton.textContent = state.status === "paused" ? "Resume" : "Pause";
+
+    // The tab title shows the countdown, useful when the tab is in the background.
+    document.title = `${left} ${isFocus ? "Focus" : "Break"} | Our Garden`;
+  }
+
+  // Runs a few times per second; all values are recomputed from the clock.
+  function update() {
+    const result = tick(state, config, Date.now());
+    state = result.state;
+    if (result.phaseChanges > 0) playChime(state.phase);
+    render();
+  }
+
+  $("[data-start]").addEventListener("click", () => {
+    unlockAudio(); // the click is the user gesture that allows sounds later
+    currentName = nameInput.value.trim() || "Untitled session";
+    state = start(state, Date.now());
+    render();
+  });
+
+  toggleButton.addEventListener("click", () => {
+    const now = Date.now();
+    state = state.status === "paused" ? resume(state, now) : pause(state, now);
+    render();
+  });
+
+  $("[data-stop]").addEventListener("click", () => {
+    const result = stop(state, config, Date.now());
+    state = result.state;
+    if (result.summary) {
+      // Other parts of the page (past sessions) listen to this event.
+      window.dispatchEvent(
+        new CustomEvent("focus:session-ended", {
+          detail: { ...result.summary, name: currentName },
+        }),
+      );
+    }
+    nameInput.value = "";
+    render();
+  });
+
+  setInterval(update, 250);
+  render();
+</script>
