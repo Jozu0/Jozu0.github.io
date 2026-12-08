@@ -1,7 +1,14 @@
 @import "tailwindcss";
 
 /* Self-hosted variable fonts (served with the site, no Google Fonts request). */
-@import "@fontsource-variable/noto-sans";
+/*
+ * Zen Maru Gothic: a soft, rounded font that covers English, French accents
+ * and Japanese. The Japanese glyphs are split into small files that the
+ * browser only downloads when a page actually uses those characters.
+ */
+@import "@fontsource/zen-maru-gothic/400.css";
+@import "@fontsource/zen-maru-gothic/500.css";
+@import "@fontsource/zen-maru-gothic/700.css";
 
 /*
  * Design tokens. Each variable here becomes Tailwind classes:
@@ -32,8 +39,8 @@
 
   /* One font for the whole site. Both names are kept so components can still
      say "display" (titles) or "body" (text) if we split them again later. */
-  --font-display: "Noto Sans Variable", system-ui, sans-serif;
-  --font-body: "Noto Sans Variable", system-ui, sans-serif;
+  --font-display: "Zen Maru Gothic", system-ui, sans-serif;
+  --font-body: "Zen Maru Gothic", system-ui, sans-serif;
 
   /*
    * Animations. --animate-rain gives the class animate-rain, and so on.
