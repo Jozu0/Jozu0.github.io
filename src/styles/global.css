@@ -23,8 +23,45 @@
   --color-cherry: #de3163;
   --color-fern: #588157;
   --color-matchalatte: #c2cfa4;
+
+  /* Night palette, used by the Focus page. */
+  --color-night-950: #070a16;
+  --color-night-900: #0d1226;
+  --color-night-800: #161d3a;
+  --color-night-700: #242c55;
+  --color-moonlight: #dfe6ff;
+
   --font-display: "Fraunces Variable", Georgia, serif;
   --font-body: "Nunito Variable", system-ui, sans-serif;
+
+  /*
+   * Animations. --animate-rain gives the class animate-rain, and so on.
+   * Durations here are defaults: each drop overrides its own duration and delay.
+   */
+  --animate-rain: rain 1s linear infinite;
+  --animate-ripple: ripple 1.6s ease-out forwards;
+
+  /* A drop falls from just above the screen to just below it. */
+  @keyframes rain {
+    from {
+      transform: translateY(-15vh);
+    }
+    to {
+      transform: translateY(115vh);
+    }
+  }
+
+  /* A ring grows from its center while fading out, like a drop in a puddle. */
+  @keyframes ripple {
+    from {
+      transform: translate(-50%, -50%) scale(0.1);
+      opacity: 0.9;
+    }
+    to {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 0;
+    }
+  }
 }
 
 /* Base styles applied to the whole document. */

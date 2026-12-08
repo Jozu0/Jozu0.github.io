@@ -1,0 +1,21 @@
+---
+// Dim night background: a deep blue gradient, a few soft colored glows and a
+// dark vignette around the edges. Pure CSS, no images.
+---
+
+<div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
+  <!-- Base: deep night gradient, slightly lighter at the top. -->
+  <div class="absolute inset-0 bg-linear-to-b from-night-800 via-night-900 to-night-950"></div>
+
+  <!-- Soft glows, like distant city lights seen through the rain. -->
+  <div class="absolute -top-40 left-1/2 h-[28rem] w-[40rem] -translate-x-1/2 rounded-full bg-moonlight/10 blur-3xl"></div>
+  <div class="absolute -bottom-32 -left-24 h-[26rem] w-[26rem] rounded-full bg-thistle/15 blur-3xl"></div>
+  <div class="absolute top-1/3 -right-32 h-[22rem] w-[22rem] rounded-full bg-blush/10 blur-3xl"></div>
+  <div class="absolute bottom-10 left-1/3 h-48 w-96 rounded-full bg-night-700/60 blur-3xl"></div>
+
+  <!-- Vignette: darkens the corners to keep the eye in the center. -->
+  <div
+    class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(3,5,12,0.7)_100%)]"
+  >
+  </div>
+</div>

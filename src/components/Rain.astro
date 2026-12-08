@@ -1,0 +1,70 @@
+---
+// Falling rain drops plus ripples that appear at random places, like drops
+// hitting a puddle. The drops are generated once at build time; the ripples
+// are created in the browser by the script below.
+
+const DROP_COUNT = 90;
+
+// Random number between min and max.
+const random = (min: number, max: number) => min + Math.random() * (max - min);
+
+const drops = Array.from({ length: DROP_COUNT }, () => ({
+  left: random(0, 100), // horizontal position, in %
+  height: random(40, 110), // length of the streak, in px
+  duration: random(0.6, 1.3), // fall time, in s (shorter is faster)
+  delay: -random(0, 2), // negative delay: the drop starts mid-fall, so no empty first second
+  opacity: random(0.25, 0.7),
+}));
+---
+
+<div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
+  <!-- Drops. The layer is slightly rotated so the rain falls at an angle. -->
+  <div class="absolute -inset-[20%] rotate-[8deg] motion-reduce:hidden">
+    {
+      drops.map((drop) => (
+        <span
+          class="animate-rain absolute top-0 w-px bg-linear-to-b from-transparent to-moonlight"
+          style={`left: ${drop.left}%; height: ${drop.height}px; opacity: ${drop.opacity}; animation-duration: ${drop.duration}s; animation-delay: ${drop.delay}s;`}
+        />
+      ))
+    }
+  </div>
+
+  <!-- Ripples are added here by the script. -->
+  <div data-ripples class="absolute inset-0"></div>
+</div>
+
+<script>
+  const container = document.querySelector<HTMLElement>("[data-ripples]");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const random = (min: number, max: number) => min + Math.random() * (max - min);
+
+  // Creates one ripple at a random place, then removes it when its animation ends.
+  function spawnRipple(parent: HTMLElement) {
+    const ripple = document.createElement("span");
+    const width = random(60, 170);
+
+    ripple.className =
+      "animate-ripple absolute rounded-full border border-moonlight/40 shadow-[0_0_14px_rgba(223,230,255,0.25)]";
+    ripple.style.left = `${random(5, 95)}%`;
+    ripple.style.top = `${random(10, 95)}%`;
+    ripple.style.width = `${width}px`;
+    // Flattened circle: seen from an angle, a ring on the ground looks like an ellipse.
+    ripple.style.height = `${width * 0.4}px`;
+    ripple.style.animationDuration = `${random(1.2, 2.2)}s`;
+
+    ripple.addEventListener("animationend", () => ripple.remove());
+    parent.appendChild(ripple);
+  }
+
+  // Schedules the next ripple after a random pause, forever.
+  function loop(parent: HTMLElement) {
+    spawnRipple(parent);
+    setTimeout(() => loop(parent), random(250, 1100));
+  }
+
+  if (container && !reducedMotion) {
+    loop(container);
+  }
+</script>
