@@ -1,8 +1,7 @@
 @import "tailwindcss";
 
 /* Self-hosted variable fonts (served with the site, no Google Fonts request). */
-@import "@fontsource-variable/fraunces";
-@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/noto-sans";
 
 /*
  * Design tokens. Each variable here becomes Tailwind classes:
@@ -31,8 +30,10 @@
   --color-night-700: #242c55;
   --color-moonlight: #dfe6ff;
 
-  --font-display: "Fraunces Variable", Georgia, serif;
-  --font-body: "Nunito Variable", system-ui, sans-serif;
+  /* One font for the whole site. Both names are kept so components can still
+     say "display" (titles) or "body" (text) if we split them again later. */
+  --font-display: "Noto Sans Variable", system-ui, sans-serif;
+  --font-body: "Noto Sans Variable", system-ui, sans-serif;
 
   /*
    * Animations. --animate-rain gives the class animate-rain, and so on.
