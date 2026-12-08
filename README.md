@@ -96,3 +96,42 @@ A calm place to work: a Pomodoro timer on top of a dim, rainy night ambiance, wi
 3. Past sessions: saving to `localStorage`, history panel, empty state.
 4. Music: YouTube player linked to the timer.
 5. Leave counter.
+
+---
+
+## Specification: Goals page (`/goals`)
+
+A very simple place to keep track of personal projects: open it when you don't know what to do next, see what was left unfinished and feel the progress. It is not a Kanban: no columns, no priorities.
+
+### 1. Projects
+
+- A white, light page with one card per project (a project, a topic, a hobby).
+- A "+" button opens a popup to create a project: name, card color, links and goals. The same popup edits an existing project. A project can be deleted (with a confirmation).
+- Card colors come from a palette of 18 bright, light colors.
+- Links have a small icon chosen in the popup: link, GitHub, book, video or docs.
+- Nothing is written in the code: every project is created from the page.
+
+### 2. Goals
+
+- A project has a list of goals. A goal can have sub-goals (one level only).
+- Each goal or sub-goal has a checkbox. A goal with sub-goals is done when all its sub-goals are done, and its checkbox ticks or unticks all of them.
+- Each card shows a progress bar and a count, like "3/12". The count uses sub-goals when a goal has some, and the goal itself otherwise.
+- Each card shows the total time spent and how long ago the project was last worked on ("today", "3 days ago", "not started yet").
+
+### 3. Working on a goal
+
+- Clicking a goal (one without sub-goals) asks whether to start a focus session on it.
+- Starting opens the Focus page and starts the timer at once, with the goal as the session name and the last music link.
+- If a session is already in progress, the goal cannot start a new one: the popup says so and links to the Focus page.
+- When the session is stopped, its focus time is added to the goal, and the page asks "Did you finish this goal?" with "Not yet" and "Done".
+- Closing the Focus page does not lose the time: the session comes back paused on the next visit (see the Focus page), and the time is added when it is stopped.
+
+### 4. Storage
+
+- Projects are saved in `localStorage`, like the focus sessions.
+- The page can export all projects to a JSON file and import them back, to move them to another browser or keep a backup.
+
+### Out of scope for now
+
+- An AI that turns a vague wish into concrete goals.
+- Sharing projects between people (needs the back-end).
