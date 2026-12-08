@@ -1,6 +1,7 @@
 ---
 // Shared frame for every page: <head>, global styles, and a slot for the content.
 import "../styles/global.css";
+import Nav from "../components/Nav.astro";
 
 interface Props {
   title: string;
@@ -19,6 +20,7 @@ const { title } = Astro.props;
     <title>{title}</title>
   </head>
   <body class="min-h-screen">
+    <Nav />
     <slot />
   </body>
 </html>
