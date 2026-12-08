@@ -38,7 +38,7 @@
       Start
     </button>
 
-    <p class="text-sm tracking-wide text-moonlight/50">50 min focus · 10 min break</p>
+    <p class="text-sm tracking-wide text-moonlight/50">50 min focus Â· 10 min break</p>
   </div>
 
   <!-- Running screen: phase, countdown, total focus time and controls. -->
@@ -89,6 +89,7 @@
   import {
     createTimer,
     focusTime,
+    isFocusing,
     pause,
     POMODORO_50_10,
     remaining,
@@ -136,6 +137,7 @@
   let state = restored?.state ?? createTimer();
   let currentName = restored?.name ?? "";
   let currentVideoId = restored?.videoId ?? null;
+  let leaves = restored?.leaves ?? 0;
 
   // Keeps the session in progress in localStorage, or removes it when idle.
   function persist() {
@@ -146,6 +148,7 @@
         name: currentName,
         state,
         videoId: currentVideoId,
+        leaves,
         lastSeenAt: Date.now(),
       });
     }
@@ -211,6 +214,7 @@
     unlockAudio(); // the click is the user gesture that allows sounds later
     currentName = nameInput.value.trim() || "Untitled session";
     currentVideoId = videoId;
+    leaves = 0;
     state = start(state, Date.now());
     render();
     persist();
@@ -233,15 +237,25 @@
       // Other parts of the page (past sessions) listen to this event.
       window.dispatchEvent(
         new CustomEvent("focus:session-ended", {
-          detail: { ...result.summary, name: currentName },
+          detail: { ...result.summary, name: currentName, leaves },
         }),
       );
     }
     nameInput.value = "";
     currentVideoId = null;
+    leaves = 0;
     render();
     persist();
     announceStatus();
+  });
+
+  // Counts each time the tab is hidden (other tab, minimized window) during focus time.
+  // Nothing is punished: the count is only shown in the session history.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && isFocusing(state)) {
+      leaves++;
+      persist();
+    }
   });
 
   setInterval(update, 250);

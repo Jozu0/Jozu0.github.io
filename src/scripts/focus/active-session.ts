@@ -11,6 +11,8 @@ export interface ActiveSession {
   state: TimerState;
   /** YouTube video played during the session, if any. */
   videoId: string | null;
+  /** How many times the page was left during focus time so far. */
+  leaves: number;
   /** Last time the page was open and updating the timer. */
   lastSeenAt: number;
 }
@@ -49,6 +51,7 @@ export function loadActiveSession(storage: Storage): ActiveSession | null {
       ...parsed,
       // Older saves have no videoId: treat them as sessions without music.
       videoId: typeof parsed.videoId === "string" ? parsed.videoId : null,
+      leaves: typeof parsed.leaves === "number" ? parsed.leaves : 0,
       state: pause(parsed.state, parsed.lastSeenAt),
     };
   } catch {

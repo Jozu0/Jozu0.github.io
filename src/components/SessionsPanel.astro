@@ -29,7 +29,7 @@
         aria-label="Close"
         class="grid size-9 place-items-center rounded-full text-xl text-moonlight/60 transition hover:bg-white/10 hover:text-moonlight"
       >
-        ×
+        Ã—
       </button>
     </header>
 
@@ -69,6 +69,11 @@
     minute: "2-digit",
   });
 
+  function describeLeaves(leaves: number): string {
+    if (leaves === 0) return "stayed on the page";
+    return leaves === 1 ? "left once" : `left ${leaves} times`;
+  }
+
   function render(sessions: FocusSession[]) {
     empty.hidden = sessions.length > 0;
     total.textContent = formatHoursMinutes(totalFocus(sessions));
@@ -78,7 +83,7 @@
       const field = (name: string) => item.querySelector<HTMLElement>(`[data-field="${name}"]`)!;
       // textContent, never innerHTML: the name is typed by the user.
       field("name").textContent = session.name;
-      field("date").textContent = dateFormat.format(session.startedAt);
+      field("date").textContent = `${dateFormat.format(session.startedAt)} · ${describeLeaves(session.leaves)}`;
       field("focus").textContent = formatHoursMinutes(session.focusMs);
       return item;
     });
@@ -98,7 +103,7 @@
 
   // Saves each session when the timer is stopped.
   window.addEventListener("focus:session-ended", (event) => {
-    const { name, startedAt, endedAt, focusMs } = (event as CustomEvent).detail;
-    render(addSession(localStorage, { name, startedAt, endedAt, focusMs }));
+    const { name, startedAt, endedAt, focusMs, leaves } = (event as CustomEvent).detail;
+    render(addSession(localStorage, { name, startedAt, endedAt, focusMs, leaves }));
   });
 </script>

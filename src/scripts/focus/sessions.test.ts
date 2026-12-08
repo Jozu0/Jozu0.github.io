@@ -7,6 +7,7 @@ const session = (name: string, startedAt: number, focusMs = 60_000) => ({
   startedAt,
   endedAt: startedAt + focusMs,
   focusMs,
+  leaves: 0,
 });
 
 describe("loadSessions", () => {
@@ -25,6 +26,12 @@ describe("loadSessions", () => {
       [SESSIONS_KEY]: JSON.stringify([valid, { name: "No numbers" }, 42]),
     });
     expect(loadSessions(storage)).toEqual([valid]);
+  });
+
+  it("gives 0 leaves to sessions saved before the leave counter existed", () => {
+    const old = { id: "old", name: "Old", startedAt: 1, endedAt: 2, focusMs: 1 };
+    const storage = createMemoryStorage({ [SESSIONS_KEY]: JSON.stringify([old]) });
+    expect(loadSessions(storage)[0].leaves).toBe(0);
   });
 });
 

@@ -63,6 +63,11 @@ export function focusTime(state: TimerState, now: number): number {
   return state.completedFocusMs + current;
 }
 
+/** True while focus time is actually being counted: running, in a focus phase. */
+export function isFocusing(state: TimerState): boolean {
+  return state.status === "running" && state.phase === "focus";
+}
+
 export function start(state: TimerState, now: number): TimerState {
   if (state.status !== "idle") return state;
   return { ...createTimer(), status: "running", sessionStartedAt: now, segmentStartedAt: now };

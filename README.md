@@ -80,8 +80,8 @@ A calm place to work: a Pomodoro timer on top of a dim, rainy night ambiance, wi
 
 ### 5. Leaving the page
 
-- The page counts how many times the tab was hidden (switching tab, minimizing the window) during a session.
-- Nothing is punished: the count is only shown in the session history.
+- The page counts how many times the tab was hidden (switching tab, minimizing the window) during focus time. Leaving during a break or while paused is not counted.
+- Nothing is punished: the count is only shown in the session history ("stayed on the page", "left once", "left 3 times").
 
 ### Out of scope for now
 

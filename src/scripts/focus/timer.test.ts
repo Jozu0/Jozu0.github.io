@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createTimer,
   focusTime,
+  isFocusing,
   pause,
   remaining,
   resume,
@@ -77,6 +78,16 @@ describe("tick", () => {
   it("does nothing while paused", () => {
     const paused = pause(start(createTimer(), T0), T0 + 5_000);
     expect(tick(paused, config, T0 + 500_000).phaseChanges).toBe(0);
+  });
+});
+
+describe("isFocusing", () => {
+  it("is true only while running in a focus phase", () => {
+    const running = start(createTimer(), T0);
+    expect(isFocusing(createTimer())).toBe(false);
+    expect(isFocusing(running)).toBe(true);
+    expect(isFocusing(pause(running, T0 + 1_000))).toBe(false);
+    expect(isFocusing(tick(running, config, T0 + 50_000).state)).toBe(false); // break
   });
 });
 

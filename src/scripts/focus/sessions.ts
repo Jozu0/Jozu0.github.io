@@ -10,21 +10,35 @@ export interface FocusSession {
   startedAt: number;
   endedAt: number;
   focusMs: number;
+  /** How many times the page was left during focus time. */
+  leaves: number;
 }
 
 /** The version in the key lets us change the format later without reading old data wrongly. */
 export const SESSIONS_KEY = "focus.sessions.v1";
 
-function isSession(value: unknown): value is FocusSession {
-  if (typeof value !== "object" || value === null) return false;
+/**
+ * Checks one saved entry and returns it as a FocusSession, or null if it is
+ * invalid. Sessions saved before the leave counter existed get 0 leaves.
+ */
+function toSession(value: unknown): FocusSession | null {
+  if (typeof value !== "object" || value === null) return null;
   const s = value as Record<string, unknown>;
-  return (
+  const valid =
     typeof s.id === "string" &&
     typeof s.name === "string" &&
     typeof s.startedAt === "number" &&
     typeof s.endedAt === "number" &&
-    typeof s.focusMs === "number"
-  );
+    typeof s.focusMs === "number";
+  if (!valid) return null;
+  return {
+    id: s.id as string,
+    name: s.name as string,
+    startedAt: s.startedAt as number,
+    endedAt: s.endedAt as number,
+    focusMs: s.focusMs as number,
+    leaves: typeof s.leaves === "number" ? s.leaves : 0,
+  };
 }
 
 /**
@@ -37,7 +51,10 @@ export function loadSessions(storage: Storage): FocusSession[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isSession).sort((a, b) => b.startedAt - a.startedAt);
+    return parsed
+      .map(toSession)
+      .filter((s): s is FocusSession => s !== null)
+      .sort((a, b) => b.startedAt - a.startedAt);
   } catch {
     return [];
   }
