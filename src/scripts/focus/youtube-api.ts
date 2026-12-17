@@ -6,6 +6,9 @@ export interface YouTubePlayer {
   pauseVideo(): void;
   stopVideo(): void;
   loadVideoById(options: { videoId: string }): void;
+  /** Volume from 0 to 100. */
+  setVolume(volume: number): void;
+  unMute(): void;
 }
 
 interface YouTubeNamespace {

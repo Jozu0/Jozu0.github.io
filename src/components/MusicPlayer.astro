@@ -1,8 +1,9 @@
 ---
-// Small YouTube player in the bottom right corner. It follows the timer:
-// plays when the session runs, pauses with it and stops at the end.
+// YouTube player in the bottom right corner. It follows the timer: plays
+// when the session runs, pauses with it and stops at the end.
 // It stays visible on purpose: YouTube's terms do not allow hiding the player,
-// and it must be at least 200x200 pixels.
+// and it must be at least 200x200 pixels. A volume slider sits under it,
+// because the small embedded player has no usable volume control.
 ---
 
 <div
@@ -10,8 +11,24 @@
   hidden
   class="fixed right-6 bottom-6 z-10 overflow-hidden rounded-2xl border border-white/10 opacity-50 shadow-2xl transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100"
 >
-  <!-- The YouTube API replaces this element with its <iframe>. -->
-  <div data-music-target class="size-[200px] bg-night-950"></div>
+  <!-- The YouTube API replaces this element with its <iframe> (16:9). -->
+  <div data-music-target class="h-[200px] w-[356px] bg-night-950"></div>
+
+  <label class="flex items-center gap-3 bg-night-900/90 px-4 py-2.5 text-moonlight/70">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4 shrink-0" aria-hidden="true">
+      <path d="M11 5 6 9H2v6h4l5 4V5z"></path>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+    </svg>
+    <input
+      data-music-volume
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      aria-label="Music volume"
+      class="h-1 w-full cursor-pointer accent-moonlight"
+    />
+  </label>
 </div>
 
 <script>
@@ -19,6 +36,12 @@
 
   const container = document.querySelector<HTMLElement>("[data-music]")!;
   const target = container.querySelector<HTMLElement>("[data-music-target]")!;
+  const volumeInput = container.querySelector<HTMLInputElement>("[data-music-volume]")!;
+
+  // The volume is remembered between sessions.
+  const VOLUME_KEY = "focus.music-volume.v1";
+  const savedVolume = Number(localStorage.getItem(VOLUME_KEY) ?? "50");
+  volumeInput.value = String(Number.isFinite(savedVolume) ? savedVolume : 50);
 
   let player: YouTubePlayer | null = null;
   let loadedVideoId: string | null = null;
@@ -42,7 +65,7 @@
     const YT = await api;
     loadedVideoId = videoId;
     player = new YT.Player(target, {
-      width: 200,
+      width: 356,
       height: 200,
       videoId,
       playerVars: {
@@ -53,9 +76,20 @@
         loop: 1,
         playlist: videoId,
       },
-      events: { onReady: (event) => event.target.playVideo() },
+      events: {
+        onReady: (event) => {
+          event.target.setVolume(Number(volumeInput.value));
+          event.target.playVideo();
+        },
+      },
     });
   }
+
+  volumeInput.addEventListener("input", () => {
+    localStorage.setItem(VOLUME_KEY, volumeInput.value);
+    player?.unMute(); // moving the slider also brings back a muted player
+    player?.setVolume(Number(volumeInput.value));
+  });
 
   // The timer announces each change of status; the music follows it.
   window.addEventListener("focus:status", (event) => {

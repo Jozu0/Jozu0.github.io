@@ -75,7 +75,8 @@ A calm place to work: a Pomodoro timer on top of a dim, rainy night ambiance, wi
 - An invalid link blocks the start and shows an error, since the user clearly wanted music. An empty field starts a session without music.
 - Music starts with the timer, pauses when the timer is paused, and stops when the session is stopped.
 - Music **keeps playing during breaks**.
-- The YouTube player stays **visible but discreet**: a small, dimmed player in a corner (YouTube's terms do not allow hiding the player, and it must be at least 200x200 pixels).
+- The YouTube player stays **visible but discreet**: a dimmed 16:9 player (356x200) in a corner, brighter on hover (YouTube's terms do not allow hiding the player, and it must be at least 200x200 pixels).
+- A volume slider sits under the player, because the small embedded player has no usable volume control. The volume is remembered.
 - The music is streamed by the YouTube player, never downloaded.
 
 ### 5. Leaving the page
