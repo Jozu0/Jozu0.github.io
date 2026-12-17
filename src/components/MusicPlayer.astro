@@ -2,19 +2,23 @@
 // YouTube player in the bottom right corner. It follows the timer: plays
 // when the session runs, pauses with it and stops at the end.
 // It stays visible on purpose: YouTube's terms do not allow hiding the player,
-// and it must be at least 200x200 pixels. A volume slider sits under it,
-// because the small embedded player has no usable volume control.
+// and it must be at least 200x200 pixels. YouTube's own controls are hidden:
+// its volume bar vanished as soon as the mouse moved onto the video, so a
+// volume slider of our own sits under the player instead.
 ---
 
 <div
   data-music
   hidden
-  class="fixed right-6 bottom-6 z-10 overflow-hidden rounded-2xl border border-white/10 opacity-50 shadow-2xl transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100"
+  class="group fixed right-6 bottom-6 z-10 overflow-hidden rounded-2xl border border-white/10 bg-night-900/90 shadow-2xl backdrop-blur-md"
 >
-  <!-- The YouTube API replaces this element with its <iframe> (16:9). -->
-  <div data-music-target class="h-[200px] w-[356px] bg-night-950"></div>
+  <!-- Only the video is dimmed, the volume slider stays clear. -->
+  <div class="opacity-50 transition-opacity duration-300 group-hover:opacity-100">
+    <!-- The YouTube API replaces this element with its <iframe> (16:9). -->
+    <div data-music-target class="h-[200px] w-[356px] bg-night-950"></div>
+  </div>
 
-  <label class="flex items-center gap-3 bg-night-900/90 px-4 py-2.5 text-moonlight/70">
+  <label class="flex items-center gap-3 px-4 py-3 text-moonlight/80">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4 shrink-0" aria-hidden="true">
       <path d="M11 5 6 9H2v6h4l5 4V5z"></path>
       <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -26,8 +30,9 @@
       max="100"
       step="1"
       aria-label="Music volume"
-      class="h-1 w-full cursor-pointer accent-moonlight"
+      class="w-full cursor-pointer accent-moonlight"
     />
+    <span data-music-volume-label class="w-10 shrink-0 text-right text-xs text-moonlight/60 tabular-nums"></span>
   </label>
 </div>
 
@@ -37,11 +42,13 @@
   const container = document.querySelector<HTMLElement>("[data-music]")!;
   const target = container.querySelector<HTMLElement>("[data-music-target]")!;
   const volumeInput = container.querySelector<HTMLInputElement>("[data-music-volume]")!;
+  const volumeLabel = container.querySelector<HTMLElement>("[data-music-volume-label]")!;
 
   // The volume is remembered between sessions.
   const VOLUME_KEY = "focus.music-volume.v1";
   const savedVolume = Number(localStorage.getItem(VOLUME_KEY) ?? "50");
   volumeInput.value = String(Number.isFinite(savedVolume) ? savedVolume : 50);
+  volumeLabel.textContent = `${volumeInput.value}%`;
 
   let player: YouTubePlayer | null = null;
   let loadedVideoId: string | null = null;
@@ -71,6 +78,8 @@
       playerVars: {
         autoplay: 1,
         playsinline: 1,
+        // No YouTube controls: our slider handles the volume, the timer handles play and pause.
+        controls: 0,
         rel: 0,
         // Repeat the video forever: looping needs the video id as a playlist.
         loop: 1,
@@ -87,6 +96,7 @@
 
   volumeInput.addEventListener("input", () => {
     localStorage.setItem(VOLUME_KEY, volumeInput.value);
+    volumeLabel.textContent = `${volumeInput.value}%`;
     player?.unMute(); // moving the slider also brings back a muted player
     player?.setVolume(Number(volumeInput.value));
   });
